@@ -126,8 +126,8 @@ git clone <repo-url>
 cd JOJ
 
 # 2. 配置环境变量
-cp .env.example .env.prod
-# 编辑 .env.prod 填入真实配置
+cp .env.example .env
+# 编辑 .env 填入真实配置
 
 # 3. 启动服务
 docker-compose -f docker-compose.prod.yml up -d
@@ -170,8 +170,15 @@ docker-compose -f docker-compose.prod.yml up -d
 
 ## 七、安全建议
 
-1. 修改默认密码（.env.prod 中的 DB_PASSWORD）
+1. 修改默认密码（`.env` 中的 `DB_PASSWORD`）
 2. 使用 HTTPS（配置 Nginx 反向代理）
 3. 限制数据库端口仅内网访问
 4. 定期更新镜像版本
 5. 启用防火墙规则
+
+## 八、当前生产拓扑约定
+
+- `app` 暴露 `3000`
+- `postgres` 只通过 Docker 内网提供 `5432`
+- `judge0` 只通过 Docker 内网提供 `2358`
+- 生产环境建议通过 `.env` 或 `docker compose --env-file <file>` 注入密钥

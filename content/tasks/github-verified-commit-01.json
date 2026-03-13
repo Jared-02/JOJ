@@ -2,19 +2,28 @@
   "id": "github-verified-commit-01",
   "title": "完成一次 Verified GitHub Commit",
   "type": "github_check",
-  "description": "在你的 GitHub Public Repo 完成一次带有 Verified 绿色签名标签的 commit",
+  "description": "在你的公共仓库提交一次由本地密钥签名、可公开验证的 GitHub commit。",
+  "difficulty": "starter",
+  "tags": ["Git", "GitHub", "Security"],
+  "badgeLabel": "Verified Commit",
+  "order": 10,
   "requirements": [
-    "commit 必须带有 Verified（已验证）绿色签名标签",
-    "签名必须由你本人在本地完成，不能是 Github.com 网页自动签名",
-    "签名 Email 必须是 Github 提供的 no-reply 隐私邮箱",
-    "commit message 格式：SHA256(\"YYYY-MM-DD-username\")",
-    "commit 变更需包含计算该 hash 的代码"
+    "commit 必须带有 Verified 绿色签名标签",
+    "签名必须由你本地的 GPG 或 SSH key 生成，不能依赖 GitHub Web Flow 自动签名",
+    "author 或 committer 必须匹配你当前登录的 GitHub 账号",
+    "author email 必须是 GitHub no-reply 隐私邮箱",
+    "commit message 必须精确等于 SHA256(\"YYYY-MM-DD-username\") 这条模板字符串",
+    "提交内容需要包含与 sha256 计算相关的代码变更"
   ],
   "config": {
     "requiredSignature": true,
+    "rejectGithubWebSignatures": true,
     "emailPattern": ".*@users\\.noreply\\.github\\.com",
-    "messagePattern": "SHA256\\(\"\\d{4}-\\d{2}-\\d{2}-.+\"\\)",
-    "requireCodeChange": true
+    "messageTemplate": "SHA256(\"{{date}}-{{username}}\")",
+    "requireAuthorMatch": true,
+    "requireRepoVisibility": "public",
+    "requireCodeChange": true,
+    "codeChangePattern": "sha256|SHA256|hashlib|MessageDigest|crypto\\.subtle|createHash"
   },
   "inputType": "github_url",
   "inputPlaceholder": "https://github.com/username/repo/commit/abc123..."

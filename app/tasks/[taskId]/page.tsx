@@ -1,116 +1,115 @@
-"use client";
-
-import { useState } from "react";
+import { CodeSubmissionForm } from "@/components/code-submission-form";
+import { GithubSubmissionForm } from "@/components/github-submission-form";
+import { TaskMarkdown } from "@/components/task-markdown";
+import { getAuthSession } from "@/lib/auth";
+import { getPublicTaskDetail } from "@/lib/tasks";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 
-export default function TaskPage({ params }: { params: { taskId: string } }) {
-  const [url, setUrl] = useState("");
-  const [result, setResult] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+type TaskPageProps = {
+  params: Promise<{
+    taskId: string;
+  }>;
+};
 
-  const task = {
-    id: "github-verified-commit-01",
-    title: "完成一次 Verified GitHub Commit",
-    description: "在你的 GitHub Public Repo 完成一次带有 Verified 绿色签名标签的 commit",
-    requirements: [
-      "commit 必须带有 Verified（已验证）绿色签名标签",
-      "签名必须由你本人在本地完成，不能是 Github.com 网页自动签名",
-      "签名 Email 必须是 Github 提供的 no-reply 隐私邮箱",
-      "commit message 格式：SHA256(\"YYYY-MM-DD-username\")",
-      "commit 变更需包含计算该 hash 的代码",
-    ],
+export async function generateMetadata({ params }: TaskPageProps) {
+  const { taskId } = await params;
+  const task = await getPublicTaskDetail(taskId);
+
+  return {
+    title: task?.title ?? "Task",
+    description: task?.description ?? "Geek OJ task page",
   };
+}
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setResult(null);
+export default async function TaskPage({ params }: TaskPageProps) {
+  const { taskId } = await params;
+  const [session, task] = await Promise.all([getAuthSession(), getPublicTaskDetail(taskId)]);
 
-    try {
-      const res = await fetch("/api/judge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskId: params.taskId,
-          submitData: url,
-          taskType: "github_check",
-        }),
-      });
-
-      const data = await res.json();
-      setResult(data);
-    } catch (error) {
-      setResult({ error: "Submission failed" });
-    } finally {
-      setLoading(false);
-    }
-  };
+  if (!task) {
+    notFound();
+  }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow">
-        <div className="max-w-7xl mx-auto px-4 py-4">
-          <Link href="/" className="text-blue-600 hover:underline">
-            ← Back to Tasks
+    <div className="mx-auto max-w-7xl px-4 pb-12 pt-6 sm:px-6 lg:px-8">
+      <div className="space-y-6">
+        <nav className="flex flex-wrap items-center justify-between gap-3 rounded-[28px] border border-white/70 bg-white/70 px-5 py-4 shadow-sm backdrop-blur">
+          <Link href="/" className="text-sm font-medium text-cyan-700 transition hover:text-cyan-900">
+            ← Back to task board
           </Link>
-        </div>
-      </nav>
+          <div className="flex flex-wrap gap-4 text-sm text-slate-600">
+            <Link href="/profile">Profile</Link>
+            {session ? <Link href="/api/auth/signout">Sign out</Link> : <Link href="/api/auth/signin">Sign in</Link>}
+          </div>
+        </nav>
 
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-4">{task.title}</h1>
-        <p className="text-gray-700 mb-6">{task.description}</p>
-
-        <div className="bg-white p-6 rounded-lg shadow mb-6">
-          <h2 className="text-xl font-semibold mb-4">Requirements</h2>
-          <ul className="list-disc pl-6 space-y-2">
-            {task.requirements.map((req, i) => (
-              <li key={i} className="text-gray-700">
-                {req}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div className="bg-white p-6 rounded-lg shadow">
-          <h2 className="text-xl font-semibold mb-4">Submit</h2>
-          <form onSubmit={handleSubmit}>
-            <input
-              type="text"
-              value={url}
-              onChange={(e) => setUrl(e.target.value)}
-              placeholder="https://github.com/username/repo/commit/abc123..."
-              className="w-full px-4 py-2 border rounded mb-4"
-              required
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="bg-blue-600 text-white px-6 py-2 rounded disabled:bg-gray-400"
-            >
-              {loading ? "Checking..." : "Submit"}
-            </button>
-          </form>
-
-          {result && (
-            <div className={`mt-6 p-4 rounded ${result.success ? "bg-green-50" : "bg-red-50"}`}>
-              <h3 className="font-semibold mb-2">
-                {result.success ? "✓ Accepted" : "✗ Wrong Answer"}
-              </h3>
-              {result.details && (
-                <ul className="space-y-1 text-sm">
-                  <li>Signature: {result.details.signatureValid ? "✓" : "✗"}</li>
-                  <li>Email: {result.details.emailValid ? "✓" : "✗"}</li>
-                  <li>Message: {result.details.messageValid ? "✓" : "✗"}</li>
-                  <li>Code Change: {result.details.codeChangeValid ? "✓" : "✗"}</li>
-                </ul>
-              )}
-              {result.errorMessage && (
-                <p className="text-red-600 mt-2">{result.errorMessage}</p>
-              )}
+        <section className="rounded-[36px] border border-white/70 bg-white/80 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur xl:p-8">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-3xl space-y-4">
+              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">
+                <span>{task.type === "github_check" ? "Engineering validation" : "Code challenge"}</span>
+                <span>•</span>
+                <span>{task.difficulty}</span>
+                {task.badgeLabel ? (
+                  <>
+                    <span>•</span>
+                    <span>{task.badgeLabel}</span>
+                  </>
+                ) : null}
+              </div>
+              <div>
+                <h1 className="text-4xl font-semibold text-slate-950 md:text-5xl">{task.title}</h1>
+                <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">{task.description}</p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+                {task.tags.map((tag) => (
+                  <span key={tag} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">
+                    {tag}
+                  </span>
+                ))}
+              </div>
             </div>
-          )}
+
+            <aside className="w-full max-w-sm rounded-[28px] border border-slate-200 bg-slate-950 p-5 text-slate-100">
+              <p className="text-xs font-semibold uppercase tracking-[0.32em] text-cyan-200">Checklist</p>
+              <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
+                {task.requirements.map((requirement) => (
+                  <li key={requirement} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    {requirement}
+                  </li>
+                ))}
+              </ul>
+            </aside>
+          </div>
+        </section>
+
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+          <div className="space-y-6">
+            {task.markdown ? <TaskMarkdown content={task.markdown} /> : null}
+          </div>
+
+          <div className="space-y-6">
+            {task.type === "github_check" && task.github ? (
+              <GithubSubmissionForm
+                taskId={task.id}
+                inputPlaceholder={task.github.inputPlaceholder}
+                canSubmit={Boolean(session?.user?.id)}
+              />
+            ) : null}
+
+            {task.type === "code" && task.code ? (
+              <CodeSubmissionForm
+                taskId={task.id}
+                languages={task.code.languages}
+                defaultLanguage={task.code.defaultLanguage}
+                starterCode={task.code.starterCode}
+                visibleCases={task.code.visibleCases}
+                canSubmit={Boolean(session?.user?.id)}
+              />
+            ) : null}
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

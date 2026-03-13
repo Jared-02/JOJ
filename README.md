@@ -1,43 +1,93 @@
 # Geek OJ Platform
 
-Online Judge platform for GitHub engineering practice tasks.
+Geek OJ is a self-hosted online judge that supports both classic code problems and GitHub engineering-validation tasks.
 
-## Setup
+## What is implemented through Phase 4
 
-1. Copy environment variables:
+- GitHub OAuth sign-in with persistent user, submission, and completion records
+- Filesystem-driven tasks from `content/tasks/*.json` with matching Markdown statements
+- `github_check` tasks with config-driven validation against the GitHub API
+- `code` tasks backed by Judge0 with visible and hidden test cases
+- Dynamic homepage, task detail page, Monaco editor, result panel, and profile page
+
+## Local development
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Configure environment variables
+
 ```bash
 cp .env.example .env
 ```
 
-2. Configure `.env`:
-   - Set `NEXTAUTH_SECRET` (generate with `openssl rand -base64 32`)
-   - Add GitHub OAuth credentials
-   - Add GitHub API token
+Required values:
 
-3. Start database:
+- `NEXTAUTH_SECRET`
+- `GITHUB_CLIENT_ID`
+- `GITHUB_CLIENT_SECRET`
+- `GITHUB_API_TOKEN` (recommended for reliable commit verification)
+
+### 3. Start infrastructure
+
 ```bash
-docker-compose up -d postgres
+docker-compose up -d postgres judge0 judge0_db redis
 ```
 
-4. Initialize database:
+### 4. Apply database migrations
+
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate deploy
+npx prisma generate
 ```
 
-5. Run development server:
+### 5. Start the app
+
 ```bash
 npm run dev
 ```
 
-Visit http://localhost:3000
+Open `http://localhost:3000`.
 
-## GitHub OAuth Setup
+## GitHub OAuth callback
 
-1. Go to GitHub Settings → Developer settings → OAuth Apps
-2. Create new OAuth App
-3. Set Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
-4. Copy Client ID and Secret to `.env`
+Create a GitHub OAuth App and set the callback URL to:
 
-## GitHub API Token
+```text
+http://localhost:3000/api/auth/callback/github
+```
 
-Create a Personal Access Token with `public_repo` scope for commit verification.
+## Task authoring
+
+Each task is defined by two files in `content/tasks/`:
+
+- `<task-id>.json` stores metadata, type, requirements, and judge config
+- `<task-id>.md` stores the Markdown statement rendered on the task page
+
+Supported task types:
+
+- `github_check`
+- `code`
+
+## Quality checks
+
+```bash
+npm test
+npm run build
+```
+
+## Production deployment
+
+Use `docker-compose.prod.yml` for production. The production stack exposes only the Next.js app on port `3000`; PostgreSQL and Judge0 stay on the internal Docker network.
+
+Deployment helpers:
+
+```bash
+./deploy.sh
+./backup.sh
+```
+
+See `DEPLOYMENT.md` for operational notes and `PHASE4_CHECKLIST.md` for acceptance steps.

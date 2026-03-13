@@ -9,8 +9,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: geek_oj
-    ports:
-      - "5432:5432"
+    expose:
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -32,9 +32,12 @@ services:
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET}
       GITHUB_API_TOKEN: ${GITHUB_API_TOKEN}
+      JUDGE0_API_URL: http://judge0:2358
     depends_on:
       postgres:
         condition: service_healthy
+      judge0:
+        condition: service_started
 
   judge0:
     image: judge0/judge0:1.13.0
@@ -46,8 +49,8 @@ services:
       - POSTGRES_USER=judge0
       - POSTGRES_PASSWORD=judge0
       - POSTGRES_DB=judge0
-    ports:
-      - "2358:2358"
+    expose:
+      - "2358"
     depends_on:
       - judge0_db
       - redis
