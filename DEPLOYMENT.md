@@ -49,8 +49,8 @@ After=docker.service
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/path/to/JOJ
-ExecStart=/usr/bin/docker-compose -f docker-compose.prod.yml up -d
-ExecStop=/usr/bin/docker-compose -f docker-compose.prod.yml down
+ExecStart=/usr/bin/docker compose -f docker-compose.prod.yml up -d
+ExecStop=/usr/bin/docker compose -f docker-compose.prod.yml down
 
 [Install]
 WantedBy=multi-user.target
@@ -67,7 +67,7 @@ sudo systemctl status geek-oj
 
 ### 镜像管理
 Docker Compose **不会每次重新拉取镜像**，除非：
-- 使用 `docker-compose pull`
+- 使用 `docker compose pull`
 - 使用 `--pull always` 参数
 
 查看当前镜像：
@@ -81,13 +81,13 @@ docker images | grep -E "postgres|judge0|geek"
 git pull
 
 # 2. 重新构建应用（仅重建变更部分）
-docker-compose -f docker-compose.prod.yml build app
+docker compose -f docker-compose.prod.yml build app
 
 # 3. 重启服务（零停机时间）
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 
 # 4. 运行数据库迁移
-docker-compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
+docker compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
 ```
 
 或使用部署脚本：
@@ -101,17 +101,17 @@ chmod +x deploy.sh
 ### 查看日志
 ```bash
 # 所有服务
-docker-compose -f docker-compose.prod.yml logs -f
+docker compose -f docker-compose.prod.yml logs -f
 
 # 特定服务
-docker-compose -f docker-compose.prod.yml logs -f app
-docker-compose -f docker-compose.prod.yml logs -f postgres
+docker compose -f docker-compose.prod.yml logs -f app
+docker compose -f docker-compose.prod.yml logs -f postgres
 ```
 
 ### 健康检查
 ```bash
 # 查看容器状态
-docker-compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.prod.yml ps
 
 # 查看资源使用
 docker stats
@@ -130,10 +130,10 @@ cp .env.example .env
 # 编辑 .env 填入真实配置
 
 # 3. 启动服务
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 
 # 4. 初始化数据库
-docker-compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
+docker compose -f docker-compose.prod.yml exec app npx prisma migrate deploy
 
 # 5. 设置定时备份
 chmod +x backup.sh
@@ -149,8 +149,8 @@ crontab -e  # 添加：0 2 * * * /path/to/backup.sh
 
 ### 容器无法启动
 ```bash
-docker-compose -f docker-compose.prod.yml logs app
-docker-compose -f docker-compose.prod.yml restart app
+docker compose -f docker-compose.prod.yml logs app
+docker compose -f docker-compose.prod.yml restart app
 ```
 
 ### 数据库连接失败
@@ -159,13 +159,13 @@ docker-compose -f docker-compose.prod.yml restart app
 docker exec geek_oj_db pg_isready -U postgres
 
 # 重启数据库
-docker-compose -f docker-compose.prod.yml restart postgres
+docker compose -f docker-compose.prod.yml restart postgres
 ```
 
 ### 清理并重启
 ```bash
-docker-compose -f docker-compose.prod.yml down
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml down
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 ## 七、安全建议

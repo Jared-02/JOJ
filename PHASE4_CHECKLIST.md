@@ -4,7 +4,7 @@ Run this checklist before calling the Phase 4 scope complete.
 
 ## Infrastructure
 
-- [ ] `docker-compose up -d postgres judge0 judge0_db redis` starts successfully
+- [ ] `docker compose up -d postgres judge0 judge0_db redis` starts successfully
 - [ ] `npx prisma migrate deploy` completes without errors
 - [ ] `npm run build` passes
 - [ ] `npm test` passes

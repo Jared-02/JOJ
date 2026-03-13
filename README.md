@@ -34,7 +34,7 @@ Required values:
 ### 3. Start infrastructure
 
 ```bash
-docker-compose up -d postgres judge0 judge0_db redis
+docker compose up -d postgres judge0 judge0_db redis
 ```
 
 ### 4. Apply database migrations
