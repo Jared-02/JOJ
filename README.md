@@ -37,6 +37,21 @@ Required values:
 docker compose up -d postgres judge0 judge0_db redis
 ```
 
+If `docker pull` or `docker compose up` cannot reach Docker Hub while your shell proxy already works, inject the same proxy into the Docker daemon:
+
+```bash
+export HTTP_PROXY=http://127.0.0.1:7890
+export HTTPS_PROXY=http://127.0.0.1:7890
+./setup-docker-proxy.sh
+```
+
+Useful variants:
+
+```bash
+./setup-docker-proxy.sh --dry-run
+./setup-docker-proxy.sh --remove
+```
+
 ### 4. Apply database migrations
 
 ```bash
