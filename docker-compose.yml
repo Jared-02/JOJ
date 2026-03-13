@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: geek_oj_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: geek_oj
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  judge0:
+    image: judge0/judge0:1.13.0
+    container_name: geek_oj_judge0
+    environment:
+      - REDIS_HOST=redis
+      - POSTGRES_HOST=judge0_db
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_DB=judge0
+    ports:
+      - "2358:2358"
+    depends_on:
+      - judge0_db
+      - redis
+
+  judge0_db:
+    image: postgres:16-alpine
+    container_name: judge0_db
+    environment:
+      POSTGRES_USER: judge0
+      POSTGRES_PASSWORD: judge0
+      POSTGRES_DB: judge0
+    volumes:
+      - judge0_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    container_name: judge0_redis
+
+volumes:
+  postgres_data:
+  judge0_data:

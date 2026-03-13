@@ -1,0 +1,21 @@
+{
+  "id": "github-verified-commit-01",
+  "title": "完成一次 Verified GitHub Commit",
+  "type": "github_check",
+  "description": "在你的 GitHub Public Repo 完成一次带有 Verified 绿色签名标签的 commit",
+  "requirements": [
+    "commit 必须带有 Verified（已验证）绿色签名标签",
+    "签名必须由你本人在本地完成，不能是 Github.com 网页自动签名",
+    "签名 Email 必须是 Github 提供的 no-reply 隐私邮箱",
+    "commit message 格式：SHA256(\"YYYY-MM-DD-username\")",
+    "commit 变更需包含计算该 hash 的代码"
+  ],
+  "config": {
+    "requiredSignature": true,
+    "emailPattern": ".*@users\\.noreply\\.github\\.com",
+    "messagePattern": "SHA256\\(\"\\d{4}-\\d{2}-\\d{2}-.+\"\\)",
+    "requireCodeChange": true
+  },
+  "inputType": "github_url",
+  "inputPlaceholder": "https://github.com/username/repo/commit/abc123..."
+}

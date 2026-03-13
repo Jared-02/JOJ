@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String           @id @default(cuid())
+  githubId    String           @unique
+  username    String           @unique
+  email       String?
+  avatarUrl   String?
+  createdAt   DateTime         @default(now())
+  submissions Submission[]
+  completions TaskCompletion[]
+
+  @@index([githubId])
+}
+
+model TaskCompletion {
+  id        String   @id @default(cuid())
+  userId    String
+  taskId    String
+  proofUrl  String
+  proofData Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, taskId])
+  @@index([userId])
+  @@index([taskId])
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  userId       String
+  taskId       String
+  taskType     String
+  status       String
+  submitData   String   @db.Text
+  language     String?
+  resultDetail Json?
+  errorMessage String?  @db.Text
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([taskId])
+}
