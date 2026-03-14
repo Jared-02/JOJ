@@ -1,4 +1,6 @@
-import type { GithubTaskDefinition } from "@/lib/tasks";
+import { submitJudge0, waitForJudge0Result, type Judge0Submission } from "@/lib/judge0";
+import type { CodeLanguage, GithubTaskDefinition } from "@/lib/tasks";
+import { createHash } from "node:crypto";
 
 type GithubCheck = {
   key:
@@ -12,6 +14,44 @@ type GithubCheck = {
   label: string;
   passed: boolean;
   detail: string;
+};
+
+type GithubCommitFile = {
+  filename: string;
+  patch?: string;
+};
+
+type GithubCommitPayload = {
+  commit?: {
+    author?: {
+      email?: string;
+      date?: string;
+    };
+    committer?: {
+      date?: string;
+      name?: string;
+    };
+    message?: string;
+    verification?: {
+      verified?: boolean;
+      reason?: string;
+      signature?: string;
+    };
+  };
+  author?: {
+    login?: string;
+  } | null;
+  committer?: {
+    login?: string;
+  } | null;
+  files?: GithubCommitFile[];
+};
+
+type CodeChangeExecutionProof = {
+  executedFile: string;
+  executedLanguage: CodeLanguage;
+  executionStdout: string | null;
+  expectedOutput: string;
 };
 
 export type GithubValidationResult = {
@@ -36,6 +76,10 @@ export type GithubValidationResult = {
     message: string;
     changedFiles: string[];
     verifiedAt: string;
+    executedFile?: string;
+    executedLanguage?: CodeLanguage;
+    executionStdout?: string | null;
+    expectedOutput?: string;
   };
 };
 
@@ -73,11 +117,11 @@ function parseCommitUrl(commitUrl: string) {
   }
 }
 
-function applyMessageTemplate(template: string, username: string, date: string) {
+function applyTemplate(template: string, username: string, date: string) {
   return template.replaceAll("{{username}}", username).replaceAll("{{date}}", date);
 }
 
-function isLikelyLocalSignature(commit: any) {
+function isLikelyLocalSignature(commit: GithubCommitPayload) {
   const signature = commit.commit?.verification?.signature ?? "";
   const committerLogin = commit.committer?.login ?? "";
   const committerName = commit.commit?.committer?.name ?? "";
@@ -87,6 +131,256 @@ function isLikelyLocalSignature(commit: any) {
   }
 
   return !/github/i.test(signature) && committerLogin !== "web-flow" && committerName !== "GitHub";
+}
+
+function inferLanguageFromFilename(filename: string): CodeLanguage | null {
+  const lowerName = filename.toLowerCase();
+
+  if (lowerName.endsWith(".py")) {
+    return "python";
+  }
+
+  if (lowerName.endsWith(".cpp") || lowerName.endsWith(".cc") || lowerName.endsWith(".cxx")) {
+    return "cpp";
+  }
+
+  if (lowerName.endsWith(".java")) {
+    return "java";
+  }
+
+  if (lowerName.endsWith(".c")) {
+    return "c";
+  }
+
+  return null;
+}
+
+function normalizeOutput(value: string | null | undefined) {
+  return (value ?? "").replace(/\r\n/g, "\n").trimEnd();
+}
+
+async function fetchChangedFileSource(owner: string, repo: string, sha: string, fileName: string) {
+  const encodedPath = fileName.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(
+    `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(sha)}`,
+    {
+      headers: {
+        ...buildHeaders(),
+        Accept: "application/vnd.github.raw",
+      },
+      cache: "no-store",
+    }
+  );
+
+  if (!response.ok) {
+    throw new Error(`无法拉取变更文件 ${fileName}，GitHub 返回 ${response.status} ${response.statusText}`);
+  }
+
+  return response.text();
+}
+
+function buildExpectedOutput(task: GithubTaskDefinition, username: string, commitDate: string) {
+  const executionConfig = task.config.codeChangeExecution;
+
+  if (!executionConfig) {
+    return "";
+  }
+
+  const hashInput = applyTemplate(executionConfig.hashInputTemplate, username, commitDate);
+
+  switch (executionConfig.expectedOutputTransform) {
+    case "sha256_hex":
+      return createHash("sha256").update(hashInput).digest("hex");
+    default:
+      return "";
+  }
+}
+
+function buildSeedboxDiagnostic(result: Judge0Submission) {
+  const rawMessage = result.compile_output ?? result.stderr ?? result.message;
+  const detail = normalizeOutput(rawMessage);
+
+  if (!detail) {
+    return "";
+  }
+
+  return `；${detail.slice(0, 200)}`;
+}
+
+async function runCodeChangeExecutionCheck({
+  task,
+  owner,
+  repo,
+  sha,
+  username,
+  commitDate,
+  changedFiles,
+  onProgress,
+}: {
+  task: GithubTaskDefinition;
+  owner: string;
+  repo: string;
+  sha: string;
+  username: string;
+  commitDate: string;
+  changedFiles: GithubCommitFile[];
+  onProgress?: (message: string) => void | Promise<void>;
+}): Promise<{
+  check: GithubCheck;
+  proof?: CodeChangeExecutionProof;
+}> {
+  const executionConfig = task.config.codeChangeExecution;
+
+  if (!executionConfig) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: "任务没有配置 seedbox 代码执行校验。",
+      },
+    };
+  }
+
+  if (changedFiles.length === 0) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: "没有检测到任何变更文件。",
+      },
+    };
+  }
+
+  if (executionConfig.requireSingleChangedFile && changedFiles.length !== 1) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: `seedbox 校验要求本次 commit 只修改 1 个文件，当前检测到 ${changedFiles.length} 个。`,
+      },
+    };
+  }
+
+  if (changedFiles.length !== 1) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: "当前代码执行校验只支持单文件提交。",
+      },
+    };
+  }
+
+  if (!executionConfig.inferLanguageFromExtension) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: "当前任务未启用后缀自动推断语言，无法选择 seedbox 运行环境。",
+      },
+    };
+  }
+
+  const [changedFile] = changedFiles;
+  const language = inferLanguageFromFilename(changedFile.filename);
+
+  if (!language) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: `无法根据文件后缀识别 ${changedFile.filename} 的运行环境，仅支持 .py、.c、.cpp/.cc/.cxx、.java。`,
+      },
+    };
+  }
+
+  let sourceCode: string;
+
+  try {
+    await onProgress?.(`正在拉取变更文件 ${changedFile.filename}...`);
+    sourceCode = await fetchChangedFileSource(owner, repo, sha, changedFile.filename);
+  } catch (error) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: error instanceof Error ? error.message : "无法拉取变更文件源码。",
+      },
+    };
+  }
+
+  const expectedOutput = buildExpectedOutput(task, username, commitDate);
+
+  try {
+    await onProgress?.(`已识别 ${changedFile.filename} 为 ${language}，正在提交到 Judge0 seedbox...`);
+    const token = await submitJudge0({
+      sourceCode,
+      language,
+      stdin: executionConfig.stdin,
+      timeLimitSeconds: executionConfig.timeLimitSeconds,
+      memoryLimitKb: executionConfig.memoryLimitKb,
+    });
+    const result = await waitForJudge0Result(token, {
+      onStatusChange: async (status) => {
+        await onProgress?.(`${changedFile.filename}：Judge0 ${status.description}`);
+      },
+    });
+
+    if (result.status.id !== 3) {
+      return {
+        check: {
+          key: "codeChange",
+          label: "代码变更",
+          passed: false,
+          detail: `已将 ${changedFile.filename} 投递到 seedbox，但执行状态为 ${result.status.description}${buildSeedboxDiagnostic(result)}。`,
+        },
+      };
+    }
+
+    const actualOutput = normalizeOutput(result.stdout);
+
+    if (actualOutput !== expectedOutput) {
+      return {
+        check: {
+          key: "codeChange",
+          label: "代码变更",
+          passed: false,
+          detail: `已执行 ${changedFile.filename}，但标准输出为 ${JSON.stringify(actualOutput || "<empty>")}，预期为 ${expectedOutput}。`,
+        },
+      };
+    }
+
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: true,
+        detail: `已在 seedbox 执行 ${changedFile.filename}（${language}），输出与预期 SHA256 结果一致。`,
+      },
+      proof: {
+        executedFile: changedFile.filename,
+        executedLanguage: language,
+        executionStdout: result.stdout,
+        expectedOutput,
+      },
+    };
+  } catch (error) {
+    return {
+      check: {
+        key: "codeChange",
+        label: "代码变更",
+        passed: false,
+        detail: error instanceof Error ? error.message : "seedbox 代码执行校验失败。",
+      },
+    };
+  }
 }
 
 function buildFailureMessage(checks: GithubCheck[]) {
@@ -102,7 +396,8 @@ function buildFailureMessage(checks: GithubCheck[]) {
 export async function validateGithubCommit(
   commitUrl: string,
   username: string,
-  task: GithubTaskDefinition
+  task: GithubTaskDefinition,
+  onProgress?: (message: string) => void | Promise<void>
 ): Promise<GithubValidationResult> {
   const parsed = parseCommitUrl(commitUrl.trim());
 
@@ -128,6 +423,7 @@ export async function validateGithubCommit(
   const commitApiUrl = `https://api.github.com/repos/${owner}/${repo}/commits/${sha}`;
 
   try {
+    await onProgress?.("正在从 GitHub 读取 commit 详情...");
     const commitResponse = await fetch(commitApiUrl, {
       headers: buildHeaders(),
       cache: "no-store",
@@ -151,23 +447,19 @@ export async function validateGithubCommit(
       };
     }
 
-    const commit = await commitResponse.json();
+    const commit = (await commitResponse.json()) as GithubCommitPayload;
     const commitDate =
       commit.commit?.author?.date?.slice(0, 10) ?? commit.commit?.committer?.date?.slice(0, 10) ?? "";
     const authorLogin = commit.author?.login ?? commit.committer?.login ?? null;
     const email = commit.commit?.author?.email ?? "";
     const message = commit.commit?.message ?? "";
-    const changedFiles = Array.isArray(commit.files)
-      ? commit.files.map((file: { filename: string }) => file.filename)
-      : [];
-    const diffText = Array.isArray(commit.files)
-      ? commit.files
-          .map((file: { filename: string; patch?: string }) => `${file.filename}\n${file.patch ?? ""}`)
-          .join("\n")
-      : "";
+    const changedFiles = Array.isArray(commit.files) ? commit.files.filter((file) => Boolean(file.filename)) : [];
+    const changedFileNames = changedFiles.map((file) => file.filename);
+    const diffText = changedFiles.map((file) => `${file.filename}\n${file.patch ?? ""}`).join("\n");
 
     let isPublicRepo = true;
     if (task.config.requireRepoVisibility === "public") {
+      await onProgress?.("正在检查仓库公开可见性...");
       const repoResponse = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
         headers: buildHeaders(),
         cache: "no-store",
@@ -193,15 +485,13 @@ export async function validateGithubCommit(
       commit.committer?.login === username;
     const emailValid = new RegExp(task.config.emailPattern).test(email);
     const messageValid = task.config.messageTemplate
-      ? message.trim() === applyMessageTemplate(task.config.messageTemplate, username, commitDate)
+      ? message.trim() === applyTemplate(task.config.messageTemplate, username, commitDate)
       : task.config.messagePattern
         ? new RegExp(task.config.messagePattern).test(message.trim())
         : true;
     const visibilityValid = task.config.requireRepoVisibility !== "public" || isPublicRepo;
-    const codeChangeValid = !task.config.requireCodeChange
-      ? true
-      : changedFiles.length > 0 &&
-        (!task.config.codeChangePattern || new RegExp(task.config.codeChangePattern, "i").test(diffText));
+
+    await onProgress?.("GitHub 元数据校验完成，正在汇总结果...");
 
     const checks: GithubCheck[] = [
       {
@@ -248,15 +538,41 @@ export async function validateGithubCommit(
         passed: visibilityValid,
         detail: visibilityValid ? "仓库为公开可访问状态。" : "仓库不是公开仓库，平台无法公开验证。",
       },
-      {
-        key: "codeChange",
-        label: "代码变更",
-        passed: codeChangeValid,
-        detail: codeChangeValid
-          ? `检测到 ${changedFiles.length} 个变更文件。`
-          : "没有检测到与 sha256 计算相关的代码变更。",
-      },
     ];
+
+    let executionProof: CodeChangeExecutionProof | undefined;
+
+    if (task.config.requireCodeChange && checks.every((check) => check.passed)) {
+      if (task.config.codeChangeExecution) {
+        await onProgress?.("前置规则通过，开始执行 seedbox 代码校验...");
+        const executionCheck = await runCodeChangeExecutionCheck({
+          task,
+          owner,
+          repo,
+          sha,
+          username,
+          commitDate,
+          changedFiles,
+          onProgress,
+        });
+
+        checks.push(executionCheck.check);
+        executionProof = executionCheck.proof;
+      } else {
+        const codeChangeValid =
+          changedFileNames.length > 0 &&
+          (!task.config.codeChangePattern || new RegExp(task.config.codeChangePattern, "i").test(diffText));
+
+        checks.push({
+          key: "codeChange",
+          label: "代码变更",
+          passed: codeChangeValid,
+          detail: codeChangeValid
+            ? `检测到 ${changedFileNames.length} 个变更文件。`
+            : "没有检测到满足要求的代码变更。",
+        });
+      }
+    }
 
     const success = checks.every((check) => check.passed);
 
@@ -281,8 +597,12 @@ export async function validateGithubCommit(
             authorLogin,
             email,
             message,
-            changedFiles,
+            changedFiles: changedFileNames,
             verifiedAt: new Date().toISOString(),
+            executedFile: executionProof?.executedFile,
+            executedLanguage: executionProof?.executedLanguage,
+            executionStdout: executionProof?.executionStdout,
+            expectedOutput: executionProof?.expectedOutput,
           }
         : undefined,
     };

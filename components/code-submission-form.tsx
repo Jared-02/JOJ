@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import Editor from "@monaco-editor/react";
-import { ResultPanel, type JudgeResponse } from "@/components/result-panel";
+import { ResultPanel } from "@/components/result-panel";
+import { submitJudgeRequest } from "@/lib/judge-client";
+import type { JudgeResponse } from "@/lib/judge-types";
 
 type CodeLanguage = "c" | "cpp" | "java" | "python";
 
@@ -58,22 +60,26 @@ export function CodeSubmissionForm({
     }
 
     setLoading(true);
-    setResult(null);
+    setResult({
+      pending: true,
+      status: "RUNNING",
+      progressMessage: "已提交到判题队列，正在等待 Judge0 返回结果...",
+      progressLog: ["已提交到判题队列，正在等待 Judge0 返回结果..."],
+    });
 
     try {
-      const response = await fetch("/api/judge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      await submitJudgeRequest(
+        {
           taskId,
           language,
           sourceCode,
-        }),
-      });
-      const payload = (await response.json()) as JudgeResponse;
-      setResult(payload);
+        },
+        {
+          onUpdate: (payload) => {
+            setResult(payload);
+          },
+        }
+      );
     } catch (error) {
       setResult({
         error: error instanceof Error ? error.message : "提交失败，请稍后重试。",

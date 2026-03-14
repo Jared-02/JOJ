@@ -41,6 +41,7 @@ services:
     image: judge0/judge0:1.13.0
     container_name: geek_oj_judge0
     restart: always
+    privileged: true
     environment:
       - REDIS_HOST=redis
       - POSTGRES_HOST=judge0_db
@@ -49,6 +50,23 @@ services:
       - POSTGRES_DB=judge0
     expose:
       - "2358"
+    depends_on:
+      - judge0_db
+      - redis
+
+  judge0-worker:
+    image: judge0/judge0:1.13.0
+    container_name: geek_oj_judge0_worker
+    command: ["./scripts/workers"]
+    restart: always
+    privileged: true
+    environment:
+      - COUNT=4
+      - REDIS_HOST=redis
+      - POSTGRES_HOST=judge0_db
+      - POSTGRES_USER=judge0
+      - POSTGRES_PASSWORD=judge0
+      - POSTGRES_DB=judge0
     depends_on:
       - judge0_db
       - redis

@@ -20,6 +20,16 @@ const starterCodeSchema = z.object({
   python: z.string().optional(),
 });
 
+const githubCodeExecutionSchema = z.object({
+  requireSingleChangedFile: z.boolean().default(true),
+  inferLanguageFromExtension: z.boolean().default(true),
+  hashInputTemplate: z.string().min(1),
+  expectedOutputTransform: z.enum(["sha256_hex"]).default("sha256_hex"),
+  stdin: z.string().default(""),
+  timeLimitSeconds: z.number().positive().default(2),
+  memoryLimitKb: z.number().int().positive().default(131072),
+});
+
 const taskBaseSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -45,6 +55,7 @@ const githubTaskSchema = taskBaseSchema.extend({
     requireRepoVisibility: z.enum(["public", "any"]).default("public"),
     requireCodeChange: z.boolean().default(true),
     codeChangePattern: z.string().optional(),
+    codeChangeExecution: githubCodeExecutionSchema.optional(),
   }),
 });
 

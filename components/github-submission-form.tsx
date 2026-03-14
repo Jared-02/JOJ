@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ResultPanel, type JudgeResponse } from "@/components/result-panel";
+import { ResultPanel } from "@/components/result-panel";
+import { submitJudgeRequest } from "@/lib/judge-client";
+import type { JudgeResponse } from "@/lib/judge-types";
 
 type GithubSubmissionFormProps = {
   taskId: string;
@@ -26,21 +28,25 @@ export function GithubSubmissionForm({
     }
 
     setLoading(true);
-    setResult(null);
+    setResult({
+      pending: true,
+      status: "RUNNING",
+      progressMessage: "正在读取 GitHub commit 并检查规则...",
+      progressLog: ["正在读取 GitHub commit 并检查规则..."],
+    });
 
     try {
-      const response = await fetch("/api/judge", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+      await submitJudgeRequest(
+        {
           taskId,
           submitData: commitUrl,
-        }),
-      });
-      const payload = (await response.json()) as JudgeResponse;
-      setResult(payload);
+        },
+        {
+          onUpdate: (payload) => {
+            setResult(payload);
+          },
+        }
+      );
     } catch (error) {
       setResult({
         error: error instanceof Error ? error.message : "提交失败，请稍后重试。",

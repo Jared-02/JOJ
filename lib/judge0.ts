@@ -25,17 +25,27 @@ export type Judge0Submission = {
   memory: number | null;
 };
 
+type WaitForJudge0ResultOptions = {
+  maxAttempts?: number;
+  intervalMs?: number;
+  onStatusChange?: (status: Judge0Status) => void | Promise<void>;
+};
+
 type SubmitJudge0Params = {
   sourceCode: string;
   language: CodeLanguage;
   stdin: string;
-  expectedOutput: string;
+  expectedOutput?: string;
   timeLimitSeconds: number;
   memoryLimitKb: number;
 };
 
 function getJudge0BaseUrl() {
   return (process.env.JUDGE0_API_URL ?? "http://localhost:2358").replace(/\/$/, "");
+}
+
+function shouldUsePerProcessLimits() {
+  return process.env.JUDGE0_ENABLE_PER_PROCESS_LIMITS !== "false";
 }
 
 async function getSubmission(token: string) {
@@ -64,6 +74,8 @@ export async function submitJudge0({
   timeLimitSeconds,
   memoryLimitKb,
 }: SubmitJudge0Params) {
+  const usePerProcessLimits = shouldUsePerProcessLimits();
+
   const response = await fetch(`${getJudge0BaseUrl()}/submissions?base64_encoded=false&wait=false`, {
     method: "POST",
     headers: {
@@ -75,9 +87,16 @@ export async function submitJudge0({
       source_code: sourceCode,
       language_id: languageIds[language],
       stdin,
-      expected_output: expectedOutput,
+      ...(expectedOutput === undefined ? {} : { expected_output: expectedOutput }),
       cpu_time_limit: timeLimitSeconds,
       memory_limit: memoryLimitKb,
+      // Judge0 1.13.x commonly runs on cgroup v2 hosts where --cg submissions fail.
+      ...(usePerProcessLimits
+        ? {
+            enable_per_process_and_thread_time_limit: true,
+            enable_per_process_and_thread_memory_limit: true,
+          }
+        : {}),
     }),
   });
 
@@ -94,9 +113,21 @@ export async function submitJudge0({
   return payload.token;
 }
 
-export async function waitForJudge0Result(token: string, maxAttempts = 24, intervalMs = 800) {
+export async function waitForJudge0Result(
+  token: string,
+  { maxAttempts = 90, intervalMs = 1000, onStatusChange }: WaitForJudge0ResultOptions = {}
+) {
+  let lastStatusId: number | null = null;
+  let lastStatusDescription = "Unknown";
+
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const submission = await getSubmission(token);
+    lastStatusDescription = submission.status.description;
+
+    if (submission.status.id !== lastStatusId) {
+      lastStatusId = submission.status.id;
+      await onStatusChange?.(submission.status);
+    }
 
     if (!processingStatuses.has(submission.status.id)) {
       return submission;
@@ -105,5 +136,5 @@ export async function waitForJudge0Result(token: string, maxAttempts = 24, inter
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
-  throw new Error("Judge0 timed out while waiting for execution result");
+  throw new Error(`Judge0 timed out while waiting for execution result (last status: ${lastStatusDescription})`);
 }

@@ -93,4 +93,90 @@ describe("POST /api/judge", () => {
 
     expect(response.status).toBe(401);
   });
+
+  it("streams judge progress when the client requests it", async () => {
+    getTaskById.mockResolvedValue({
+      id: "sum-two-integers-01",
+      type: "code",
+      config: {
+        languages: ["python"],
+      },
+    });
+    runCodeTask.mockImplementation(async (_task, _sourceCode, _language, onProgress) => {
+      await onProgress?.({
+        language: "python",
+        passedCount: 1,
+        totalCount: 2,
+        cases: [
+          {
+            name: "sample-1",
+            visibility: "visible",
+            passed: true,
+            status: "Accepted",
+            time: "0.01",
+            memory: 1200,
+          },
+        ],
+        progressMessage: "样例 sample-1 通过",
+      });
+
+      return {
+        success: true,
+        status: "AC",
+        details: {
+          kind: "code",
+          language: "python",
+          passedCount: 2,
+          totalCount: 2,
+          cases: [
+            {
+              name: "sample-1",
+              visibility: "visible",
+              passed: true,
+              status: "Accepted",
+              time: "0.01",
+              memory: 1200,
+            },
+            {
+              name: "hidden-1",
+              visibility: "hidden",
+              passed: true,
+              status: "Accepted",
+              time: "0.01",
+              memory: 1300,
+            },
+          ],
+        },
+      };
+    });
+
+    const { POST } = await import("@/app/api/judge/route");
+    const response = await POST(
+      new Request("http://localhost/api/judge", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/x-ndjson",
+          "X-Judge-Stream": "1",
+        },
+        body: JSON.stringify({
+          taskId: "sum-two-integers-01",
+          sourceCode: "print(1 + 2)",
+          language: "python",
+        }),
+      })
+    );
+    const body = await response.text();
+    const events = body
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+
+    expect(response.headers.get("Content-Type")).toContain("application/x-ndjson");
+    expect(events[0].type).toBe("progress");
+    expect(events[0].payload.pending).toBe(true);
+    expect(events[0].payload.progressMessage).toContain("sample-1");
+    expect(events.at(-1).type).toBe("result");
+    expect(events.at(-1).payload.success).toBe(true);
+  });
 });

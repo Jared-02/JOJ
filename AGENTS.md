@@ -49,7 +49,7 @@
 
 ## Local Setup
 - Install deps: `npm install`
-- Start infra: `docker compose up -d postgres judge0 judge0_db redis`
+- Start infra: `docker compose up -d postgres judge0 judge0-worker judge0_db redis`
 - Apply DB migrations: `npx prisma migrate deploy`
 - Run app: `npm run dev`
 - Dev infra is isolated from `docker-compose.prod.yml`; keep port `3000` free for hot reload.

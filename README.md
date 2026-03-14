@@ -31,13 +31,18 @@ Required values:
 - `GITHUB_CLIENT_SECRET`
 - `GITHUB_API_TOKEN` (recommended for reliable commit verification)
 
+Optional Judge0 compatibility toggle:
+
+- `JUDGE0_ENABLE_PER_PROCESS_LIMITS=true` keeps submissions working on common cgroup v2 Docker hosts
+
 ### 3. Start infrastructure
 
 ```bash
-docker compose up -d postgres judge0 judge0_db redis
+docker compose up -d postgres judge0 judge0-worker judge0_db redis
 ```
 
 The default `docker-compose.yml` is now isolated for local development, so it does not reuse the production app database volume.
+Judge0 now requires both the API container and the worker container; without `judge0-worker`, submissions will remain stuck in queue.
 
 If `docker pull` or `docker compose up` cannot reach Docker Hub while your shell proxy already works, inject the same proxy into the Docker daemon:
 
@@ -102,7 +107,7 @@ npm run build
 
 ## Production deployment
 
-Use `docker-compose.prod.yml` for production. The production stack exposes only the Next.js app on port `3000`; PostgreSQL and Judge0 stay on the internal Docker network.
+Use `docker-compose.prod.yml` for production. The production stack exposes only the Next.js app on port `3000`; PostgreSQL plus the Judge0 API/worker stay on the internal Docker network.
 
 Deployment helpers:
 

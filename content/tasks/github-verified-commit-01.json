@@ -12,7 +12,9 @@
     "author 或 committer 必须匹配你当前登录的 GitHub 账号",
     "author email 必须是 GitHub no-reply 隐私邮箱",
     "commit message 必须精确等于 SHA256(\"YYYY-MM-DD-username\") 这条模板字符串",
-    "提交内容需要包含与 sha256 计算相关的代码变更"
+    "commit 里只能变更一个源码文件",
+    "平台会按该文件后缀自动选择语言并投递到 seedbox 运行",
+    "程序标准输出必须等于 SHA256(\"YYYY-MM-DD-username\") 的实际十六进制结果"
   ],
   "config": {
     "requiredSignature": true,
@@ -22,7 +24,15 @@
     "requireAuthorMatch": true,
     "requireRepoVisibility": "public",
     "requireCodeChange": true,
-    "codeChangePattern": "sha256|SHA256|hashlib|MessageDigest|crypto\\.subtle|createHash"
+    "codeChangeExecution": {
+      "requireSingleChangedFile": true,
+      "inferLanguageFromExtension": true,
+      "hashInputTemplate": "{{date}}-{{username}}",
+      "expectedOutputTransform": "sha256_hex",
+      "stdin": "",
+      "timeLimitSeconds": 2,
+      "memoryLimitKb": 131072
+    }
   },
   "inputType": "github_url",
   "inputPlaceholder": "https://github.com/username/repo/commit/abc123..."

@@ -11,6 +11,14 @@ type CodeCaseResult = {
   memory: number | null;
 };
 
+export type CodeJudgeProgress = {
+  language: CodeLanguage;
+  passedCount: number;
+  totalCount: number;
+  cases: CodeCaseResult[];
+  progressMessage: string;
+};
+
 export type CodeJudgeResult = {
   success: boolean;
   status: "AC" | "WA" | "CE" | "RE" | "TLE";
@@ -58,18 +66,24 @@ function buildCodeFailureMessage(taskCase: TaskCase, visibility: "visible" | "hi
     : `隐藏用例 ${taskCase.name} 未通过：${status}`;
 }
 
+function buildCaseLabel(taskCase: TaskCase, visibility: "visible" | "hidden") {
+  return visibility === "visible" ? `样例 ${taskCase.name}` : `隐藏用例 ${taskCase.name}`;
+}
+
 export async function runGithubTask(
   task: GithubTaskDefinition,
   submitData: string,
-  username: string
+  username: string,
+  onProgress?: (message: string) => void | Promise<void>
 ) {
-  return validateGithubCommit(submitData, username, task);
+  return validateGithubCommit(submitData, username, task, onProgress);
 }
 
 export async function runCodeTask(
   task: CodeTaskDefinition,
   sourceCode: string,
-  language: CodeLanguage
+  language: CodeLanguage,
+  onProgress?: (progress: CodeJudgeProgress) => void | Promise<void>
 ): Promise<CodeJudgeResult> {
   const cases = [
     ...task.config.visibleCases.map((item) => ({ ...item, visibility: "visible" as const })),
@@ -77,7 +91,25 @@ export async function runCodeTask(
   ];
   const caseResults: CodeCaseResult[] = [];
 
+  await onProgress?.({
+    language,
+    passedCount: 0,
+    totalCount: cases.length,
+    cases: [],
+    progressMessage: "已提交到 Judge0，正在等待判题队列调度...",
+  });
+
   for (const taskCase of cases) {
+    const caseLabel = buildCaseLabel(taskCase, taskCase.visibility);
+
+    await onProgress?.({
+      language,
+      passedCount: caseResults.filter((item) => item.passed).length,
+      totalCount: cases.length,
+      cases: [...caseResults],
+      progressMessage: `正在评测 ${caseLabel}...`,
+    });
+
     const token = await submitJudge0({
       sourceCode,
       language,
@@ -86,7 +118,17 @@ export async function runCodeTask(
       timeLimitSeconds: task.config.timeLimitSeconds,
       memoryLimitKb: task.config.memoryLimitKb,
     });
-    const result = await waitForJudge0Result(token);
+    const result = await waitForJudge0Result(token, {
+      onStatusChange: async (status) => {
+        await onProgress?.({
+          language,
+          passedCount: caseResults.filter((item) => item.passed).length,
+          totalCount: cases.length,
+          cases: [...caseResults],
+          progressMessage: `${caseLabel}：Judge0 ${status.description}`,
+        });
+      },
+    });
     const status = result.status.description;
     const passed = result.status.id === 3;
 
@@ -97,6 +139,14 @@ export async function runCodeTask(
       status,
       time: result.time,
       memory: result.memory,
+    });
+
+    await onProgress?.({
+      language,
+      passedCount: caseResults.filter((item) => item.passed).length,
+      totalCount: cases.length,
+      cases: [...caseResults],
+      progressMessage: passed ? `${caseLabel} 通过` : `${caseLabel} 失败：${status}`,
     });
 
     if (!passed) {

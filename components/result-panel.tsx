@@ -1,59 +1,5 @@
 import React from "react";
-
-type GithubCheck = {
-  key: string;
-  label: string;
-  passed: boolean;
-  detail: string;
-};
-
-type GithubDetails = {
-  kind: "github_check";
-  checks: GithubCheck[];
-  commit?: {
-    sha: string;
-    url: string;
-    repo: string;
-    message: string;
-  };
-};
-
-type CodeCase = {
-  name: string;
-  visibility: "visible" | "hidden";
-  passed: boolean;
-  status: string;
-  time: string | null;
-  memory: number | null;
-};
-
-type CodeDetails = {
-  kind: "code";
-  language: string;
-  passedCount: number;
-  totalCount: number;
-  cases: CodeCase[];
-  failedCase?: {
-    name: string;
-    visibility: "visible" | "hidden";
-    status: string;
-    inputPreview?: string;
-    expectedOutput?: string;
-    actualOutput?: string | null;
-    stderr?: string | null;
-    compileOutput?: string | null;
-    message?: string | null;
-  };
-};
-
-export type JudgeResponse = {
-  success?: boolean;
-  status?: string;
-  alreadyCompleted?: boolean;
-  details?: GithubDetails | CodeDetails;
-  error?: string;
-  errorMessage?: string;
-};
+import type { JudgeResponse } from "@/lib/judge-types";
 
 type ResultPanelProps = {
   result: JudgeResponse;
@@ -76,21 +22,37 @@ function renderTextBlock(label: string, value?: string | null) {
 
 export function ResultPanel({ result }: ResultPanelProps) {
   const success = result.success === true;
+  const pending = result.pending === true;
+
+  const heading = pending
+    ? "Judging..."
+    : success
+      ? "Accepted"
+      : result.error
+        ? "Request Failed"
+        : result.status ?? "Wrong Answer";
+
+  const panelClass = pending
+    ? "border-cyan-300 bg-cyan-50/90"
+    : success
+      ? "border-emerald-300 bg-emerald-50/90"
+      : "border-rose-300 bg-rose-50/90";
 
   return (
-    <section
-      className={`rounded-[28px] border p-5 shadow-sm ${
-        success
-          ? "border-emerald-300 bg-emerald-50/90"
-          : "border-rose-300 bg-rose-50/90"
-      }`}
-    >
+    <section className={`rounded-[28px] border p-5 shadow-sm ${panelClass}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.32em] text-slate-500">Judge Result</p>
-          <h3 className="mt-1 text-xl font-semibold text-slate-900">
-            {success ? "Accepted" : result.error ? "Request Failed" : result.status ?? "Wrong Answer"}
-          </h3>
+        <div className="flex items-start gap-3">
+          {pending ? (
+            <span
+              aria-label="Judging in progress"
+              className="mt-1 h-5 w-5 animate-spin rounded-full border-2 border-cyan-600 border-t-transparent"
+            />
+          ) : null}
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.32em] text-slate-500">Judge Result</p>
+            <h3 className="mt-1 text-xl font-semibold text-slate-900">{heading}</h3>
+            {result.progressMessage ? <p className="mt-2 text-sm text-slate-700">{result.progressMessage}</p> : null}
+          </div>
         </div>
         {result.status ? (
           <span className="rounded-full border border-slate-900/10 bg-white/80 px-3 py-1 text-sm font-medium text-slate-700">
@@ -107,6 +69,17 @@ export function ResultPanel({ result }: ResultPanelProps) {
 
       {result.error ? <p className="mt-4 text-sm text-rose-700">{result.error}</p> : null}
       {result.errorMessage ? <p className="mt-4 text-sm text-slate-700">{result.errorMessage}</p> : null}
+
+      {result.progressLog && result.progressLog.length > 1 ? (
+        <div className="mt-4 rounded-2xl border border-white/70 bg-white/70 p-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">Progress</p>
+          <ul className="mt-3 space-y-2 text-sm text-slate-700">
+            {result.progressLog.slice(-4).map((entry, index) => (
+              <li key={`${index}-${entry}`}>{entry}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       {result.details?.kind === "github_check" ? (
         <div className="mt-5 space-y-3">
