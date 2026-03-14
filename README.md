@@ -75,6 +75,8 @@ Create a GitHub OAuth App and set the callback URL to:
 http://localhost:3000/api/auth/callback/github
 ```
 
+The app only requests `read:user`; it does not require or store GitHub email addresses.
+
 ## Task authoring
 
 Each task is defined by two files in `content/tasks/`:

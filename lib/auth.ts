@@ -8,6 +8,11 @@ export const authOptions: NextAuthOptions = {
     GithubProvider({
       clientId: process.env.GITHUB_CLIENT_ID ?? "",
       clientSecret: process.env.GITHUB_CLIENT_SECRET ?? "",
+      authorization: {
+        params: {
+          scope: "read:user",
+        },
+      },
     }),
   ],
   session: {
@@ -29,20 +34,17 @@ export const authOptions: NextAuthOptions = {
         where: { githubId: githubProfile.id.toString() },
         update: {
           username: githubProfile.login,
-          email: githubProfile.email,
           avatarUrl: githubProfile.avatar_url,
         },
         create: {
           githubId: githubProfile.id.toString(),
           username: githubProfile.login,
-          email: githubProfile.email,
           avatarUrl: githubProfile.avatar_url,
         },
       });
 
       user.id = dbUser.id;
       user.name = dbUser.username;
-      user.email = dbUser.email;
       user.image = dbUser.avatarUrl;
 
       return true;
@@ -59,7 +61,6 @@ export const authOptions: NextAuthOptions = {
           token.githubId = dbUser.githubId;
           token.username = dbUser.username;
           token.picture = dbUser.avatarUrl;
-          token.email = dbUser.email;
         }
       }
 
@@ -79,8 +80,6 @@ export const authOptions: NextAuthOptions = {
             ? token.username
             : session.user.name ?? "github-user";
         session.user.name = session.user.username;
-        session.user.email =
-          typeof token.email === "string" ? token.email : session.user.email;
         session.user.image =
           typeof token.picture === "string" ? token.picture : session.user.image;
       }

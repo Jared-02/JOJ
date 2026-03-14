@@ -80,7 +80,7 @@ export default async function ProfilePage() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.32em] text-slate-500">Builder Profile</p>
                 <h1 className="mt-2 text-4xl font-semibold text-slate-950">@{user.username}</h1>
-                <p className="mt-2 text-sm text-slate-600">{user.email ?? "GitHub email hidden"}</p>
+                <p className="mt-2 text-sm text-slate-600">GitHub identity only, no email stored.</p>
               </div>
             </div>
 
