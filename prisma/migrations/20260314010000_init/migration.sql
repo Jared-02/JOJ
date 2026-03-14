@@ -6,7 +6,6 @@ CREATE TABLE "User" (
     "id" TEXT NOT NULL,
     "githubId" TEXT NOT NULL,
     "username" TEXT NOT NULL,
-    "email" TEXT,
     "avatarUrl" TEXT,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 

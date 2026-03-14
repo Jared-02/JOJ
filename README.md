@@ -37,6 +37,8 @@ Required values:
 docker compose up -d postgres judge0 judge0_db redis
 ```
 
+The default `docker-compose.yml` is now isolated for local development, so it does not reuse the production app database volume.
+
 If `docker pull` or `docker compose up` cannot reach Docker Hub while your shell proxy already works, inject the same proxy into the Docker daemon:
 
 ```bash
@@ -64,6 +66,8 @@ npx prisma generate
 ```bash
 npm run dev
 ```
+
+If port `3000` is already occupied by the production app container, stop that container first or use another port for dev.
 
 Open `http://localhost:3000`.
 

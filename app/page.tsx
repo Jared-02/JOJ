@@ -48,14 +48,14 @@ export default async function HomePage() {
           <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-2xl space-y-5">
               <p className="inline-flex rounded-full border border-slate-900/10 bg-slate-950 px-4 py-1 text-xs font-semibold uppercase tracking-[0.32em] text-cyan-100">
-                Self-hosted hacker OJ
+                Yet Another OJ
               </p>
               <div className="space-y-4">
                 <h1 className="max-w-xl text-4xl font-semibold leading-tight text-slate-950 md:text-6xl">
-                  把算法题和真实工程动作放进同一个判题台。
+                  能测评真实工程任务的又一个在线判题平台。
                 </h1>
                 <p className="max-w-xl text-base leading-7 text-slate-600 md:text-lg">
-                  Geek OJ 既能跑 Judge0 代码题，也能验证 GitHub 工程任务。每次通过，都会留下可追踪的提交记录和个人徽章。
+                  JOJ 既可以完成代码 OJ 任务，也能验证 GitHub 工程任务。每次 AC，都会留下可追踪的提交记录。
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
@@ -87,17 +87,17 @@ export default async function HomePage() {
               <article className="rounded-[28px] border border-cyan-200 bg-cyan-50/90 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-cyan-800">Tasks</p>
                 <p className="mt-3 text-3xl font-semibold text-slate-950">{tasks.length}</p>
-                <p className="mt-2 text-sm text-slate-600">工程题与代码题统一出现在同一任务流里。</p>
+                <p className="mt-2 text-sm text-slate-600">可用的任务数量</p>
               </article>
               <article className="rounded-[28px] border border-amber-200 bg-amber-50/90 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-800">Active 24h</p>
                 <p className="mt-3 text-3xl font-semibold text-slate-950">{activeUsers24h.length}</p>
-                <p className="mt-2 text-sm text-slate-600">过去 24 小时内提交过题目的活跃用户。</p>
+                <p className="mt-2 text-sm text-slate-600">过去 24 小时内提交过题目的活跃用户</p>
               </article>
               <article className="rounded-[28px] border border-emerald-200 bg-emerald-50/90 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.3em] text-emerald-800">Completions</p>
                 <p className="mt-3 text-3xl font-semibold text-slate-950">{totalCompletions}</p>
-                <p className="mt-2 text-sm text-slate-600">24 小时提交 {submissions24h} 次，累计点亮 {totalCompletions} 次。</p>
+                <p className="mt-2 text-sm text-slate-600">24 小时提交 {submissions24h} 次，累计点亮 {totalCompletions} 次</p>
               </article>
             </div>
           </div>

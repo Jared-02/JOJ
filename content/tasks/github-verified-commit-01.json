@@ -5,7 +5,6 @@
   "description": "在你的公共仓库提交一次由本地密钥签名、可公开验证的 GitHub commit。",
   "difficulty": "starter",
   "tags": ["Git", "GitHub", "Security"],
-  "badgeLabel": "Verified Commit",
   "order": 10,
   "requirements": [
     "commit 必须带有 Verified 绿色签名标签",

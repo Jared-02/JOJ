@@ -3,6 +3,40 @@ import type { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth";
 import GithubProvider, { type GithubProfile } from "next-auth/providers/github";
 
+type GithubUserRecordInput = {
+  githubId: string;
+  username: string;
+  avatarUrl?: string | null;
+};
+
+async function syncGithubUserRecord({ githubId, username, avatarUrl }: GithubUserRecordInput) {
+  const existingUser = await prisma.user.findUnique({
+    where: { githubId },
+  });
+
+  if (!existingUser) {
+    return prisma.user.create({
+      data: {
+        githubId,
+        username,
+        avatarUrl: avatarUrl ?? null,
+      },
+    });
+  }
+
+  if (existingUser.username !== username || existingUser.avatarUrl !== (avatarUrl ?? null)) {
+    return prisma.user.update({
+      where: { githubId },
+      data: {
+        username,
+        avatarUrl: avatarUrl ?? null,
+      },
+    });
+  }
+
+  return existingUser;
+}
+
 export const authOptions: NextAuthOptions = {
   providers: [
     GithubProvider({
@@ -30,17 +64,10 @@ export const authOptions: NextAuthOptions = {
         return false;
       }
 
-      const dbUser = await prisma.user.upsert({
-        where: { githubId: githubProfile.id.toString() },
-        update: {
-          username: githubProfile.login,
-          avatarUrl: githubProfile.avatar_url,
-        },
-        create: {
-          githubId: githubProfile.id.toString(),
-          username: githubProfile.login,
-          avatarUrl: githubProfile.avatar_url,
-        },
+      const dbUser = await syncGithubUserRecord({
+        githubId: githubProfile.id.toString(),
+        username: githubProfile.login,
+        avatarUrl: githubProfile.avatar_url,
       });
 
       user.id = dbUser.id;
@@ -90,5 +117,23 @@ export const authOptions: NextAuthOptions = {
 };
 
 export function getAuthSession() {
-  return getServerSession(authOptions);
+  return getServerSession(authOptions).then(async (session) => {
+    if (!session?.user?.githubId || !session.user.username) {
+      return session;
+    }
+
+    const dbUser = await syncGithubUserRecord({
+      githubId: session.user.githubId,
+      username: session.user.username,
+      avatarUrl: session.user.image,
+    });
+
+    session.user.id = dbUser.id;
+    session.user.githubId = dbUser.githubId;
+    session.user.username = dbUser.username;
+    session.user.name = dbUser.username;
+    session.user.image = dbUser.avatarUrl;
+
+    return session;
+  });
 }

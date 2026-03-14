@@ -44,42 +44,29 @@ export default async function TaskPage({ params }: TaskPageProps) {
         </nav>
 
         <section className="rounded-[36px] border border-white/70 bg-white/80 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.08)] backdrop-blur xl:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-3xl space-y-4">
-              <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">
-                <span>{task.type === "github_check" ? "Engineering validation" : "Code challenge"}</span>
-                <span>•</span>
-                <span>{task.difficulty}</span>
-                {task.badgeLabel ? (
-                  <>
-                    <span>•</span>
-                    <span>{task.badgeLabel}</span>
-                  </>
-                ) : null}
-              </div>
-              <div>
-                <h1 className="text-4xl font-semibold text-slate-950 md:text-5xl">{task.title}</h1>
-                <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">{task.description}</p>
-              </div>
-              <div className="flex flex-wrap gap-2 text-xs text-slate-600">
-                {task.tags.map((tag) => (
-                  <span key={tag} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">
-                    {tag}
-                  </span>
-                ))}
-              </div>
+          <div className="max-w-3xl space-y-4">
+            <div className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-[0.28em] text-slate-500">
+              <span>{task.type === "github_check" ? "Engineering validation" : "Code challenge"}</span>
+              <span>•</span>
+              <span>{task.difficulty}</span>
+              {task.badgeLabel ? (
+                <>
+                  <span>•</span>
+                  <span>{task.badgeLabel}</span>
+                </>
+              ) : null}
             </div>
-
-            <aside className="w-full max-w-sm rounded-[28px] border border-slate-200 bg-slate-950 p-5 text-slate-100">
-              <p className="text-xs font-semibold uppercase tracking-[0.32em] text-cyan-200">Checklist</p>
-              <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-200">
-                {task.requirements.map((requirement) => (
-                  <li key={requirement} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
-                    {requirement}
-                  </li>
-                ))}
-              </ul>
-            </aside>
+            <div>
+              <h1 className="text-4xl font-semibold text-slate-950 md:text-5xl">{task.title}</h1>
+              <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600 md:text-lg">{task.description}</p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+              {task.tags.map((tag) => (
+                <span key={tag} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1">
+                  {tag}
+                </span>
+              ))}
+            </div>
           </div>
         </section>
 
