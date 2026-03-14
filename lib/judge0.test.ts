@@ -1,7 +1,7 @@
 import { submitJudge0, waitForJudge0Result } from "@/lib/judge0";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-describe("waitForJudge0Result", () => {
+describe("judge0 client", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -102,10 +102,40 @@ describe("waitForJudge0Result", () => {
     expect(token).toBe("judge-token");
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    const requestInit = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    const firstCall = fetchMock.mock.calls.at(0) as [unknown, RequestInit] | undefined;
+    const requestInit = firstCall?.[1] as RequestInit;
     const body = JSON.parse(String(requestInit.body)) as Record<string, unknown>;
 
+    expect(body.language_id).toBe(71);
+    expect(body.source_code).toBe("print(1)");
     expect(body.enable_per_process_and_thread_time_limit).toBe(true);
     expect(body.enable_per_process_and_thread_memory_limit).toBe(true);
+  });
+
+  it("wraps Java submissions with capped JVM scripts", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ token: "judge-token" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await submitJudge0({
+      sourceCode: "public class Main { public static void main(String[] args) { System.out.println(3); } }",
+      language: "java",
+      stdin: "",
+      expectedOutput: "3\n",
+      timeLimitSeconds: 2,
+      memoryLimitKb: 131072,
+    });
+
+    const firstCall = fetchMock.mock.calls.at(0) as [unknown, RequestInit] | undefined;
+    const requestInit = firstCall?.[1] as RequestInit;
+    const body = JSON.parse(String(requestInit.body)) as Record<string, unknown>;
+    const archivePreview = Buffer.from(String(body.additional_files), "base64").toString("utf8");
+
+    expect(body.language_id).toBe(89);
+    expect(body.memory_limit).toBe(512000);
+    expect(body.source_code).toBeUndefined();
+    expect(body.additional_files).toEqual(expect.any(String));
+    expect(archivePreview).toContain("Main.java");
+    expect(archivePreview).toContain("javac -J-Xms16m -J-Xmx64m");
+    expect(archivePreview).toContain("java -Xms16m -Xmx128m");
   });
 });
