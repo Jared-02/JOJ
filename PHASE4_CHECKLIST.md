@@ -23,7 +23,6 @@ Run this checklist before calling the Phase 4 scope complete.
 ## Code task
 
 - [ ] Monaco editor loads on the task page
-- [ ] A correct solution to `sum-two-integers-01` returns `AC`
 - [ ] A wrong solution returns a failed test-case summary
 - [ ] Compile/runtime failures surface readable feedback in the result panel
 

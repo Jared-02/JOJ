@@ -96,7 +96,7 @@ describe("POST /api/judge", () => {
 
   it("streams judge progress when the client requests it", async () => {
     getTaskById.mockResolvedValue({
-      id: "sum-two-integers-01",
+      id: "mock-code-task",
       type: "code",
       config: {
         languages: ["python"],
@@ -160,7 +160,7 @@ describe("POST /api/judge", () => {
           "X-Judge-Stream": "1",
         },
         body: JSON.stringify({
-          taskId: "sum-two-integers-01",
+          taskId: "mock-code-task",
           sourceCode: "print(1 + 2)",
           language: "python",
         }),
